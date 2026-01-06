@@ -8,59 +8,100 @@ app.use(cors());
 
 const server = http.createServer(app);
 
-// Socket.IO setup with CORS
 const io = socketIO(server, {
   cors: {
-    origin: "*", // In production, specify your Vercel URL
+    origin: "*",
     methods: ["GET", "POST"]
   }
 });
 
-// Store connected users
 let users = [];
+let privateChats = {}; // Store private messages
 
-// WebSocket connection handling
 io.on('connection', (socket) => {
-  console.log('New user connected:', socket.id);
+  console.log('✅ New user connected:', socket.id);
 
-  // User joins
-  socket.on('user_join', (username) => {
-    users.push({ id: socket.id, username });
+  // USER JOINS (choose group or private)
+  socket.on('user_join', (userData) => {
+    const user = {
+      id: socket.id,
+      username: userData.username,
+      status: 'online'
+    };
+    users.push(user);
+    
+    socket.join('group'); // Auto join group room
+    console.log(`👤 ${userData.username} joined. Total: ${users.length}`);
+    
     io.emit('user_list', users);
     io.emit('receive_message', {
       username: 'System',
-      message: `${username} joined the chat`,
-      time: new Date().toLocaleTimeString()
+      message: `${userData.username} joined the chat`,
+      type: 'system'
     });
   });
 
-  // Send message
+  // GROUP CHAT MESSAGE
   socket.on('send_message', (data) => {
-    io.emit('receive_message', data);
+    console.log(`💬 [GROUP] ${data.username}: ${data.message}`);
+    io.to('group').emit('receive_message', {
+      senderId: socket.id,
+      username: data.username,
+      message: data.message,
+      type: 'group',
+      time: new Date().toLocaleTimeString(),
+      read: false
+    });
   });
 
-  // User typing
+  // PRIVATE MESSAGE
+  socket.on('send_private_message', (data) => {
+    const { recipientId, message, username, senderId } = data;
+    const messageData = {
+      senderId,
+      senderName: username,
+      message,
+      type: 'private',
+      time: new Date().toLocaleTimeString(),
+      read: false,
+      messageId: Date.now() + Math.random()
+    };
+    
+    console.log(`🔒 [PRIVATE] ${username} → ${recipientId}: ${message}`);
+    
+    // Send to both sender and recipient
+    io.to(senderId).emit('receive_private_message', messageData);
+    io.to(recipientId).emit('receive_private_message', messageData);
+  });
+
+  // MARK MESSAGE AS READ
+  socket.on('mark_as_read', (messageId) => {
+    io.emit('message_read', { messageId });
+  });
+
+  // TYPING INDICATOR
   socket.on('typing', (username) => {
     socket.broadcast.emit('user_typing', username);
   });
 
-  // User disconnects
+  // DISCONNECT
   socket.on('disconnect', () => {
     const user = users.find(u => u.id === socket.id);
     if (user) {
       users = users.filter(u => u.id !== socket.id);
+      console.log(`👋 ${user.username} left. Total: ${users.length}`);
+      
       io.emit('user_list', users);
       io.emit('receive_message', {
         username: 'System',
         message: `${user.username} left the chat`,
-        time: new Date().toLocaleTimeString()
+        type: 'system'
       });
     }
-    console.log('User disconnected:', socket.id);
   });
 });
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
