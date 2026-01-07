@@ -56,3 +56,21 @@ npm install
 npm start
 
 # Server runs on http://localhost:5000
+Deployed on Railway with automatic deployments from GitHub.
+
+Environment Variables:
+
+PORT - Server port (Railway auto-assigns)
+
+📁 Project Structure
+text
+backend/
+├── index.js          # Main server file
+├── package.json      # Dependencies
+└── README.md         # Documentation
+👨‍💻 Developer
+[Your Name]
+GitHub: @shidoariki
+
+📄 License
+MIT License - feel free to use for learning!
